@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Poker Odds Advisor</title>
+<style>
+  :root {
+    --bg:#0d1117;--surface:#161b22;--surface2:#21262d;--border:#30363d;
+    --accent:#238636;--accent2:#1f6feb;--warn:#d29922;--danger:#da3633;
+    --text:#e6edf3;--muted:#8b949e;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;overflow-x:hidden;}
+  body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;}
+
+  header{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:100;}
+  header h1{font-size:1.1rem;font-weight:700;}
+  header span{font-size:1.4rem;}
+  .chip-badge{background:var(--accent);padding:3px 10px;border-radius:20px;font-size:0.72rem;font-weight:600;margin-left:auto;}
+
+  .main-tabs{display:flex;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:49px;z-index:99;}
+  .main-tab{flex:1;padding:10px 4px;text-align:center;font-size:0.78rem;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;user-select:none;}
+  .main-tab.active{color:var(--accent2);border-bottom-color:var(--accent2);}
+
+  .page{display:none;padding:12px;}
+  .page.active{display:block;}
+
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px;}
+  .panel h2{font-size:0.75rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px;}
+
+  .setup-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .field label{display:block;font-size:0.75rem;color:var(--muted);margin-bottom:4px;}
+  .field input,.field select{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:10px 12px;border-radius:8px;font-size:1rem;-webkit-appearance:none;}
+  .field input:focus{outline:none;border-color:var(--accent2);}
+
+  .slot-section-label{font-size:0.78rem;color:var(--muted);margin-bottom:6px;margin-top:10px;}
+  .slot-area{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px;}
+  .slot{width:56px;height:76px;border-radius:8px;border:2px dashed var(--border);background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:0.8rem;color:var(--muted);cursor:pointer;flex-direction:column;transition:all .15s;touch-action:manipulation;}
+  .slot.filled{border-style:solid;border-color:var(--accent2);background:#161e2e;}
+  .slot.active-target{border-color:#f0a800;box-shadow:0 0 0 2px #f0a80088;border-style:solid;}
+  .slot .card-rank{font-size:1.2rem;font-weight:800;line-height:1;}
+  .slot .card-suit{font-size:1rem;line-height:1;}
+  .suit-h,.suit-d{color:#e05454;}
+  .suit-s,.suit-c{color:#a0c4ff;}
+
+  .picker-wrap{margin-top:12px;}
+  .suit-row{display:flex;gap:3px;margin-bottom:3px;}
+  .card-btn{flex:1;height:46px;border-radius:6px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text);cursor:pointer;font-size:0.68rem;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;gap:1px;transition:all .1s;touch-action:manipulation;min-width:0;}
+  .card-btn:active{transform:scale(0.92);}
+  .card-btn.used{opacity:0.2;pointer-events:none;}
+
+  .street-tabs{display:flex;gap:4px;margin-bottom:12px;}
+  .street-tab{flex:1;text-align:center;padding:6px 2px;border-radius:6px;font-size:0.72rem;font-weight:600;border:1px solid var(--border);background:var(--surface2);color:var(--muted);}
+  .street-tab.active{background:var(--accent2);border-color:var(--accent2);color:#fff;}
+
+  .odds-big{font-size:3.2rem;font-weight:800;text-align:center;padding:16px 0 4px;}
+  .odds-big.good{color:#3fb950;}.odds-big.ok{color:var(--warn);}.odds-big.bad{color:var(--danger);}
+  .odds-label{text-align:center;font-size:0.82rem;color:var(--muted);margin-bottom:14px;}
+  .hand-rank{text-align:center;font-size:1.05rem;font-weight:700;color:var(--warn);margin-bottom:10px;}
+
+  .bar-wrap{margin-bottom:8px;}
+  .bar-label{display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:3px;}
+  .bar-track{background:var(--surface2);border-radius:4px;height:10px;overflow:hidden;}
+  .bar-fill{height:100%;border-radius:4px;transition:width .6s;}
+
+  /* Stat grid */
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+  .stat-box{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center;}
+  .stat-val{font-size:1.3rem;font-weight:800;color:var(--text);}
+  .stat-val.good{color:#3fb950;}.stat-val.warn{color:var(--warn);}.stat-val.bad{color:var(--danger);}
+  .stat-lbl{font-size:0.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:2px;}
+
+  /* Hand strength meter */
+  .strength-meter{margin:12px 0;}
+  .strength-label{font-size:0.78rem;color:var(--muted);margin-bottom:4px;display:flex;justify-content:space-between;}
+  .strength-track{background:var(--surface2);border-radius:6px;height:14px;overflow:hidden;}
+  .strength-fill{height:100%;border-radius:6px;transition:width .6s;background:linear-gradient(90deg,#da3633,#d29922,#3fb950);}
+
+  /* Equity breakdown table */
+  .eq-table{width:100%;border-collapse:collapse;font-size:0.8rem;margin-top:8px;}
+  .eq-table th{color:var(--muted);font-weight:600;padding:4px 6px;text-align:left;border-bottom:1px solid var(--border);}
+  .eq-table td{padding:5px 6px;border-bottom:1px solid #1e2430;}
+  .eq-table tr:last-child td{border-bottom:none;}
+  .eq-bar-cell{width:80px;}
+  .eq-mini-track{background:var(--surface2);border-radius:3px;height:7px;overflow:hidden;}
+  .eq-mini-fill{height:100%;border-radius:3px;}
+
+  /* Decision box */
+  .decision-box{border-radius:10px;padding:14px;margin-bottom:12px;text-align:center;}
+  .decision-box.fold{background:#2d1217;border:1px solid var(--danger);}
+  .decision-box.call{background:#1a2535;border:1px solid var(--accent2);}
+  .decision-box.raise{background:#0f2518;border:1px solid var(--accent);}
+  .decision-box.check{background:#21262d;border:1px solid var(--border);}
+  .decision-action{font-size:1.6rem;font-weight:800;margin-bottom:4px;}
+  .decision-reason{font-size:0.82rem;color:var(--muted);line-height:1.4;}
+  .decision-conf{font-size:0.72rem;margin-top:6px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;}
+
+  /* Tips */
+  .tip-card{background:var(--surface2);border-radius:10px;padding:11px 13px;margin-bottom:9px;border-left:3px solid var(--accent2);}
+  .tip-card.warn{border-left-color:var(--warn);}.tip-card.danger{border-left-color:var(--danger);}.tip-card.good{border-left-color:var(--accent);}
+  .tip-title{font-size:0.72rem;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:4px;}
+  .tip-text{font-size:0.85rem;line-height:1.5;}
+
+  /* Outs */
+  .outs-summary{font-size:0.88rem;margin-bottom:10px;padding:10px;background:var(--surface2);border-radius:8px;}
+  .outs-grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+  .out-badge{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:4px 9px;font-size:0.78rem;}
+
+  /* Hand rankings table */
+  .hand-table{width:100%;border-collapse:collapse;font-size:0.78rem;}
+  .hand-table td{padding:5px 8px;border-bottom:1px solid #1e2430;}
+  .hand-table tr.current-hand{background:#1c2535;}
+  .hand-table .h-name{font-weight:600;}
+  .hand-table .h-pct{text-align:right;color:var(--muted);}
+  .hand-pct-bar{width:60px;display:inline-block;vertical-align:middle;margin-left:6px;}
+
+  .divider{border:none;border-top:1px solid var(--border);margin:12px 0;}
+  .placeholder{text-align:center;color:var(--muted);font-size:0.85rem;padding:24px 0;}
+  .active-hint{font-size:0.72rem;color:#f0a800;margin-bottom:8px;font-weight:600;min-height:18px;}
+  .btn-row{display:flex;gap:8px;margin-top:10px;}
+  .btn{flex:1;padding:12px;border-radius:10px;border:none;font-size:0.9rem;font-weight:700;cursor:pointer;touch-action:manipulation;}
+  .btn-primary{background:var(--accent);color:#fff;}
+  .btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+  .pot-odds-row{font-size:0.82rem;color:var(--muted);text-align:center;}
+  .section-mini-title{font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:12px 0 6px;}
+  .info-row{display:flex;justify-content:space-between;font-size:0.82rem;padding:4px 0;border-bottom:1px solid #1e2430;}
+  .info-row:last-child{border-bottom:none;}
+  .info-val{font-weight:600;}
+  .badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:0.72rem;font-weight:700;}
+  .badge-green{background:#0f2518;color:#3fb950;border:1px solid var(--accent);}
+  .badge-red{background:#2d1217;color:#f47373;border:1px solid var(--danger);}
+  .badge-yellow{background:#2d2008;color:#e3b341;border:1px solid var(--warn);}
+  .spinner{display:inline-block;width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent2);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:6px;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  @media(min-width:768px){
+    .main-tabs{display:none;}
+    .page{display:block !important;}
+    .desktop-layout{display:grid;grid-template-columns:360px 1fr;gap:16px;padding:16px;max-width:1300px;margin:0 auto;}
+    #page-setup{display:contents !important;}
+    #page-odds,#page-tips{padding:0;}
+  }
+</style>
+</head>
+<body>
+<header>
+  <span>🃏</span><h1>Poker Odds Advisor</h1>
+  <div class="chip-badge">Hold'em</div>
+</header>
+<nav class="main-tabs">
+  <div class="main-tab active" onclick="showPage('setup')" id="mtab-setup">⚙️ Setup</div>
+  <div class="main-tab" onclick="showPage('cards')" id="mtab-cards">🂠 Cards</div>
+  <div class="main-tab" onclick="showPage('odds')" id="mtab-odds">📊 Odds</div>
+  <div class="main-tab" onclick="showPage('tips')" id="mtab-tips">💡 Tips</div>
+</nav>
+
+<div class="desktop-layout">
+<div id="page-setup" class="page active desktop-col">
+
+  <div class="panel">
+    <h2>Game Setup</h2>
+    <div class="setup-grid">
+      <div class="field"><label>Your Chips</label><input type="number" id="myChips" value="1000" min="0" inputmode="numeric"/></div>
+      <div class="field"><label>Pot Size</label><input type="number" id="potSize" value="200" min="0" inputmode="numeric"/></div>
+      <div class="field"><label>Call Amount</label><input type="number" id="callAmt" value="50" min="0" inputmode="numeric"/></div>
+      <div class="field"><label>Players Left</label><input type="number" id="numPlayers" value="3" min="2" max="9" inputmode="numeric"/></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Your Cards</h2>
+    <div class="active-hint" id="activeHint">👆 Tap a slot, then pick a card below</div>
+    <div class="slot-section-label">Hole Cards</div>
+    <div class="slot-area">
+      <div class="slot active-target" id="slot-h0" onclick="activateSlot('h',0)"><span class="card-rank">?</span></div>
+      <div class="slot" id="slot-h1" onclick="activateSlot('h',1)"><span class="card-rank">?</span></div>
+    </div>
+    <div class="slot-section-label">Community Cards</div>
+    <div class="slot-area">
+      <div class="slot" id="slot-b0" onclick="activateSlot('b',0)"><span class="card-rank">?</span></div>
+      <div class="slot" id="slot-b1" onclick="activateSlot('b',1)"><span class="card-rank">?</span></div>
+      <div class="slot" id="slot-b2" onclick="activateSlot('b',2)"><span class="card-rank">?</span></div>
+      <div class="slot" id="slot-b3" onclick="activateSlot('b',3)"><span class="card-rank">?</span></div>
+      <div class="slot" id="slot-b4" onclick="activateSlot('b',4)"><span class="card-rank">?</span></div>
+    </div>
+    <div class="picker-wrap" id="cardPickerArea"></div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="runCalc()">📊 Calculate</button>
+      <button class="btn btn-secondary" onclick="resetAll()">Reset</button>
+    </div>
+  </div>
+
+</div><!-- /setup col -->
+
+<div class="desktop-col">
+
+  <div id="page-odds" class="page">
+    <!-- Decision Banner -->
+    <div id="decisionBox" style="display:none" class="decision-box">
+      <div class="decision-action" id="decisionAction"></div>
+      <div class="decision-reason" id="decisionReason"></div>
+      <div class="decision-conf" id="decisionConf"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Win Probability</h2>
+      <div class="street-tabs">
+        <div class="street-tab" id="tab-pre">Pre-Flop</div>
+        <div class="street-tab" id="tab-flop">Flop</div>
+        <div class="street-tab" id="tab-turn">Turn</div>
+        <div class="street-tab" id="tab-river">River</div>
+      </div>
+      <div id="winDisplay" class="placeholder">Deal your cards first</div>
+    </div>
+
+    <div class="panel">
+      <h2>Outs & Drawing Odds</h2>
+      <div id="outsDisplay" class="placeholder">–</div>
+    </div>
+
+    <div class="panel">
+      <h2>Hand Improvement Table</h2>
+      <div id="handTableDisplay" class="placeholder">–</div>
+    </div>
+  </div>
+
+  <div id="page-tips" class="page">
+    <div class="panel">
+      <h2>💡 Real-Time Tips</h2>
+      <div id="tipsDisplay" class="placeholder">Calculate first</div>
+    </div>
+    <div class="panel">
+      <h2>📈 Full Stats Breakdown</h2>
+      <div id="statsDisplay" class="placeholder">–</div>
+    </div>
+  </div>
+
+</div><!-- /right col -->
+</div><!-- /layout -->
+
+<script>
+// ═══ SEEDED RNG (Mulberry32) — deterministic per card combination ═══
+function mulberry32(seed){
+  return function(){
+    seed|=0; seed=seed+0x6D2B79F5|0;
+    let t=Math.imul(seed^seed>>>15,1|seed);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return((t^t>>>14)>>>0)/4294967296;
+  };
+}
+function cardSeed(hole,board){
+  // deterministic seed from card combination
+  const all=[...hole,...board].filter(Boolean).join('');
+  let h=0;
+  for(let i=0;i<all.length;i++){h=Math.imul(31,h)+all.charCodeAt(i)|0;}
+  return h>>>0;
+}
+
+const RANKS=['2','3','4','5','6','7','8','9','T','J','Q','K','A'];
+const SUITS=['s','h','d','c'];
+const SUIT_SYM={s:'♠',h:'♥',d:'♦',c:'♣'};
+const RV={'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'T':10,'J':11,'Q':12,'K':13,'A':14};
+const HAND_NAMES=['High Card','One Pair','Two Pair','Three of a Kind','Straight','Flush','Full House','Four of a Kind','Straight Flush','Royal Flush'];
+const HAND_PROBS_PF=[17.4,43.8,23.5,4.8,4.6,3.0,2.6,0.2,0.03,0.003]; // rough %
+
+let holeCards=[null,null],boardCards=[null,null,null,null,null];
+let activeSlot={type:'h',idx:0};
+let usedCards=new Set();
+
+function showPage(name){
+  if(window.innerWidth>=768)return;
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.main-tab').forEach(t=>t.classList.remove('active'));
+  const map={setup:'page-setup',cards:'page-setup',odds:'page-odds',tips:'page-tips'};
+  const tab={setup:'mtab-setup',cards:'mtab-setup',odds:'mtab-odds',tips:'mtab-tips'};
+  document.getElementById(map[name]).classList.add('active');
+  document.getElementById(tab[name]).classList.add('active');
+}
+
+function buildPicker(){
+  const area=document.getElementById('cardPickerArea');
+  area.innerHTML='';
+  for(const suit of SUITS){
+    const row=document.createElement('div');row.className='suit-row';
+    for(const rank of RANKS){
+      const id=rank+suit;
+      const btn=document.createElement('button');
+      btn.className='card-btn'+(usedCards.has(id)?' used':'');
+      btn.innerHTML=`<span>${rank}</span><span class="suit-${suit}">${SUIT_SYM[suit]}</span>`;
+      btn.onclick=()=>selectCard(id);
+      row.appendChild(btn);
+    }
+    area.appendChild(row);
+  }
+}
+
+function activateSlot(type,idx){
+  activeSlot={type,idx};
+  document.querySelectorAll('.slot').forEach(s=>s.classList.remove('active-target'));
+  document.getElementById(`slot-${type}${idx}`).classList.add('active-target');
+  document.getElementById('activeHint').textContent=`👆 Now pick: ${type==='h'?'Hole':'Community'} Card ${idx+1}`;
+}
+
+function selectCard(id){
+  if(usedCards.has(id))return;
+  const{type,idx}=activeSlot;
+  const old=type==='h'?holeCards[idx]:boardCards[idx];
+  if(old)usedCards.delete(old);
+  if(type==='h')holeCards[idx]=id; else boardCards[idx]=id;
+  usedCards.add(id);
+  renderSlots();buildPicker();advanceSlot();
+  if(holeCards[0]&&holeCards[1])runCalc();
+}
+
+function advanceSlot(){
+  if(activeSlot.type==='h'){
+    if(activeSlot.idx===0)activateSlot('h',1);
+    else activateSlot('b',0);
+  } else {
+    const next=activeSlot.idx+1;
+    if(next<5)activateSlot('b',next);
+    else{document.querySelectorAll('.slot').forEach(s=>s.classList.remove('active-target'));document.getElementById('activeHint').textContent='✅ All cards set — tap a slot to change';}
+  }
+}
+
+function renderSlots(){
+  for(let i=0;i<2;i++){const el=document.getElementById(`slot-h${i}`);holeCards[i]?fillSlot(el,holeCards[i]):clearSlot(el);}
+  for(let i=0;i<5;i++){const el=document.getElementById(`slot-b${i}`);boardCards[i]?fillSlot(el,boardCards[i]):clearSlot(el);}
+}
+function fillSlot(el,id){const r=id.slice(0,-1),s=id.slice(-1);el.classList.add('filled');el.innerHTML=`<span class="card-rank suit-${s}">${r}</span><span class="card-suit suit-${s}">${SUIT_SYM[s]}</span>`;}
+function clearSlot(el){el.classList.remove('filled');el.innerHTML='<span class="card-rank">?</span>';}
+
+function resetAll(){
+  holeCards=[null,null];boardCards=[null,null,null,null,null];usedCards.clear();
+  renderSlots();buildPicker();activateSlot('h',0);
+  document.getElementById('decisionBox').style.display='none';
+  document.getElementById('winDisplay').innerHTML='<div class="placeholder">Deal your cards first</div>';
+  document.getElementById('outsDisplay').innerHTML='<div class="placeholder">–</div>';
+  document.getElementById('handTableDisplay').innerHTML='<div class="placeholder">–</div>';
+  document.getElementById('tipsDisplay').innerHTML='<div class="placeholder">Calculate first</div>';
+  document.getElementById('statsDisplay').innerHTML='<div class="placeholder">–</div>';
+  document.querySelectorAll('.street-tab').forEach(t=>t.classList.remove('active'));
+}
+
+// ═══ HAND EVAL ═══
+function evalHand(cards5){
+  const ranks=cards5.map(c=>c.rank).sort((a,b)=>b-a);
+  const suits=cards5.map(c=>c.suit);
+  const isFlush=suits.every(s=>s===suits[0]);
+  const rc={};ranks.forEach(r=>rc[r]=(rc[r]||0)+1);
+  const counts=Object.values(rc).sort((a,b)=>b-a);
+  const ur=Object.keys(rc).map(Number).sort((a,b)=>b-a);
+  let isStraight=false,sHigh=0;
+  if(ur.length>=5){
+    for(let i=0;i<=ur.length-5;i++){if(ur[i]-ur[i+4]===4&&new Set(ur.slice(i,i+5)).size===5){isStraight=true;sHigh=ur[i];break;}}
+    if(!isStraight&&ur.includes(14)&&ur.includes(2)&&ur.includes(3)&&ur.includes(4)&&ur.includes(5)){isStraight=true;sHigh=5;}
+  }
+  let hr,name,score;
+  if(isStraight&&isFlush){hr=8;name=sHigh===14?'Royal Flush':'Straight Flush';score=8e6+sHigh;}
+  else if(counts[0]===4){hr=7;name='Four of a Kind';const q=+ur.find(r=>rc[r]===4);score=7e6+q*100+(ur.find(r=>rc[r]!==4)||0);}
+  else if(counts[0]===3&&counts[1]===2){hr=6;name='Full House';const t=+ur.find(r=>rc[r]===3),p=+ur.find(r=>rc[r]===2);score=6e6+t*100+p;}
+  else if(isFlush){hr=5;name='Flush';score=5e6+ranks.reduce((a,r,i)=>a+r*Math.pow(15,4-i),0);}
+  else if(isStraight){hr=4;name='Straight';score=4e6+sHigh;}
+  else if(counts[0]===3){hr=3;name='Three of a Kind';const t=+ur.find(r=>rc[r]===3);score=3e6+t*1e4+ur.filter(r=>rc[r]!==3).reduce((a,r,i)=>a+r*Math.pow(15,1-i),0);}
+  else if(counts[0]===2&&counts[1]===2){hr=2;name='Two Pair';const ps=ur.filter(r=>rc[r]===2);score=2e6+ps[0]*1e4+ps[1]*100+(ur.find(r=>rc[r]===1)||0);}
+  else if(counts[0]===2){hr=1;name='One Pair';const p=+ur.find(r=>rc[r]===2);score=1e6+p*1e4+ur.filter(r=>rc[r]!==2).reduce((a,r,i)=>a+r*Math.pow(15,2-i),0);}
+  else{hr=0;name='High Card';score=ranks.reduce((a,r,i)=>a+r*Math.pow(15,4-i),0);}
+  return{hr,name,score};
+}
+function best5of7(cards){
+  let best=null;const c=cards.map(id=>({rank:RV[id.slice(0,-1)],suit:id.slice(-1)}));
+  for(let i=0;i<c.length-1;i++)for(let j=i+1;j<c.length;j++){const five=c.filter((_,x)=>x!==i&&x!==j);const res=evalHand(five);if(!best||res.score>best.score)best=res;}
+  return best;
+}
+
+// ═══ DETERMINISTIC MONTE CARLO ═══
+function simulate(hole,board,numOp,iters=6000){
+  const seed=cardSeed(hole,board);
+  const rng=mulberry32(seed);
+  const known=[...hole,...board].filter(Boolean);
+  const deck=[];
+  for(const r of RANKS)for(const s of SUITS){const id=r+s;if(!known.includes(id))deck.push(id);}
+  let wins=0,ties=0,total=0;
+  const needed=5-board.filter(Boolean).length;
+  // track hand distribution
+  const myHandCounts=new Array(9).fill(0);
+  for(let iter=0;iter<iters;iter++){
+    // Fisher-Yates with seeded rng
+    const d=[...deck];
+    for(let i=d.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[d[i],d[j]]=[d[j],d[i]];}
+    let pos=0;
+    const fb=d.slice(pos,pos+needed);pos+=needed;
+    const fullBoard=[...board.filter(Boolean),...fb];
+    const myBest=best5of7([...hole,...fullBoard]);
+    myHandCounts[myBest.hr]=(myHandCounts[myBest.hr]||0)+1;
+    let iWin=true,iTie=false;
+    for(let op=0;op<numOp;op++){
+      const opBest=best5of7([d[pos++],d[pos++],...fullBoard]);
+      if(opBest.score>myBest.score){iWin=false;break;}
+      if(opBest.score===myBest.score)iTie=true;
+    }
+    if(iWin&&!iTie)wins++;
+    else if(iTie)ties++;
+    total++;
+  }
+  return{winPct:wins/total*100,tiePct:ties/total*100,losePct:(total-wins-ties)/total*100,handDist:myHandCounts.map(c=>c/total*100),total};
+}
+
+// ═══ OUTS ═══
+function calcOuts(hole,board){
+  const b=board.filter(Boolean);
+  if(hole.filter(Boolean).length<2||b.length<3)return null;
+  const all=[...hole,...b];const known=new Set(all);
+  const deck=[];for(const r of RANKS)for(const s of SUITS){const id=r+s;if(!known.has(id))deck.push(id);}
+  const cur=best5of7(all);
+  const outs=[];
+  for(const card of deck){const res=best5of7([...all,card]);if(res.score>cur.score)outs.push({card,to:res.name,toHr:res.hr});}
+  const grouped={};
+  for(const o of outs){grouped[o.to]=(grouped[o.to]||0)+1;}
+  const uniq=[...new Set(outs.map(o=>o.card))].length;
+  const cardsLeft=b.length===3?2:1;
+  const pct=cardsLeft===2?(1-((deck.length-uniq)/deck.length)*((deck.length-1-uniq)/(deck.length-1)))*100:(uniq/deck.length)*100;
+  const rule2=uniq*2,rule4=uniq*4;
+  return{uniqueOuts:uniq,grouped,pct:pct.toFixed(1),cardsLeft,rule2,rule4,currentHand:cur.name,currentHr:cur.hr};
+}
+
+// ═══ PREFLOP STRENGTH ═══
+function preflopStrength(hole){
+  if(hole.filter(Boolean).length<2)return null;
+  const[c1,c2]=hole.map(c=>({rank:RV[c.slice(0,-1)],suit:c.slice(-1)}));
+  const hi=Math.max(c1.rank,c2.rank),lo=Math.min(c1.rank,c2.rank);
+  const paired=c1.rank===c2.rank,suited=c1.suit===c2.suit,gap=hi-lo;
+  let score=hi/2;
+  if(hi===14)score=10;else if(hi===13)score=8;else if(hi===12)score=7;else if(hi===11)score=6;
+  if(paired)score=Math.max(score*2,5);
+  if(suited)score+=2;
+  if(gap>1)score-=(gap-1);
+  let tier,label;
+  if(score>=16){tier='premium';label='Premium Hand 🔥';}
+  else if(score>=12){tier='strong';label='Strong Hand ✅';}
+  else if(score>=8){tier='playable';label='Playable Hand 🟡';}
+  else if(score>=5){tier='marginal';label='Marginal Hand ⚠️';}
+  else{tier='weak';label='Weak Hand ❌';}
+  return{score:score.toFixed(1),tier,label,paired,suited,gap};
+}
+
+// ═══ DECISION ENGINE ═══
+function getDecision(winPct,potOdds,callAmt,myChips,potSize,outsInfo){
+  const spr=potSize>0?myChips/potSize:99;
+  const ev=callAmt>0?(winPct/100)*(potSize+callAmt)-(1-winPct/100)*callAmt:null;
+  const drawPct=outsInfo?parseFloat(outsInfo.pct):0;
+
+  let action,reason,conf,cls;
+
+  if(callAmt===0){
+    // no bet to call — check or bet
+    if(winPct>=65){action='🔥 BET / RAISE';reason='Strong equity — bet for value and build the pot.';conf='High confidence';cls='raise';}
+    else if(winPct>=45){action='✅ CHECK / BET';reason='Decent hand. Check to control pot size, or make a small value bet.';conf='Medium confidence';cls='call';}
+    else if(drawPct>20){action='🎯 CHECK';reason='Weak made hand but draw equity. Check and see a free card.';conf='Medium confidence';cls='check';}
+    else{action='✅ CHECK';reason='Marginal hand. Take the free card.';conf='Medium confidence';cls='check';}
+  } else if(winPct>=65){
+    action='🔥 RAISE';reason=`${winPct.toFixed(1)}% win chance. You have strong equity — raise to maximise value.`;conf='High confidence';cls='raise';
+  } else if(ev!==null&&ev>0){
+    action='✅ CALL';reason=`Positive EV of +${ev.toFixed(0)} chips. Pot odds (${potOdds.toFixed(1)}%) are covered by your ${winPct.toFixed(1)}% equity.`;conf='Medium-high confidence';cls='call';
+  } else if(drawPct>0&&parseFloat(drawPct)>(potOdds||0)){
+    action='🎯 CALL (Draw)';reason=`Draw equity (${drawPct}%) exceeds pot odds. Worth chasing the draw.`;conf='Medium confidence';cls='call';
+  } else if(winPct<30&&(ev===null||ev<0)){
+    action='❌ FOLD';reason=`Only ${winPct.toFixed(1)}% win chance with negative EV (${ev!==null?ev.toFixed(0):'n/a'} chips). Folding preserves your stack.`;conf='High confidence';cls='fold';
+  } else {
+    action='⚠️ MARGINAL';reason=`${winPct.toFixed(1)}% win chance. This is a close spot — factor in position and opponent tendencies.`;conf='Low confidence';cls='check';
+  }
+  return{action,reason,conf,cls};
+}
+
+// ═══ TIPS ═══
+function generateTips(winPct,outsInfo,pfInfo,potSize,callAmt,myChips,sim){
+  const tips=[];
+  const potOdds=callAmt>0?callAmt/(potSize+callAmt)*100:0;
+  const ev=callAmt>0?(winPct/100)*(potSize+callAmt)-(1-winPct/100)*callAmt:null;
+
+  if(callAmt>0){
+    const sign=ev>0?'+':'';
+    tips.push({type:ev>0?'good':ev>-30?'warn':'danger',title:'Expected Value (EV)',text:`Pot odds are ${potOdds.toFixed(1)}% and your equity is ${winPct.toFixed(1)}%. EV = ${sign}${ev.toFixed(0)} chips per hand. ${ev>0?'This call has positive expected value over time.':'This call loses money long-term — only continue with strong reads or draw odds.'}`});
+  }
+
+  if(winPct>=70)tips.push({type:'good',title:'Dominant Position',text:`${winPct.toFixed(1)}% win chance. You are a significant favourite. Raise to build the pot and deny cheap draws to opponents. If an opponent re-raises, they likely have a strong hand too.`});
+  else if(winPct>=55)tips.push({type:'good',title:'Ahead of the Field',text:`${winPct.toFixed(1)}% win chance. You have the edge but opponents can still catch up. Bet to protect your hand and charge draws.`});
+  else if(winPct>=40)tips.push({type:'warn',title:'Coin Flip Territory',text:`${winPct.toFixed(1)}% win chance. Nearly even odds. Decisions here are very read-dependent. Pot odds must be good to continue.`});
+  else if(winPct>=25)tips.push({type:'warn',title:'Behind — Need Improvement',text:`${winPct.toFixed(1)}% win chance. You need to improve your hand. Only continue if you have strong draw outs and the price is right.`});
+  else tips.push({type:'danger',title:'Significant Underdog',text:`Only ${winPct.toFixed(1)}% win chance. Statistically the right move is usually to fold unless you are getting exceptional pot odds (>3:1).`});
+
+  if(outsInfo&&outsInfo.uniqueOuts>0){
+    const quality=outsInfo.uniqueOuts>=15?'monster draw':outsInfo.uniqueOuts>=9?'strong draw':outsInfo.uniqueOuts>=5?'decent draw':'weak draw';
+    tips.push({type:'info',title:`Drawing Odds — ${quality}`,text:`${outsInfo.uniqueOuts} outs give you ~${outsInfo.cardsLeft===2?outsInfo.rule4:outsInfo.rule2}% by the Rule of ${outsInfo.cardsLeft===2?4:2} (exact: ${outsInfo.pct}%). ${outsInfo.uniqueOuts>=9?'A strong draw — often worth calling or semi-bluffing.':outsInfo.uniqueOuts>=5?'Worth calling if pot odds justify it.':'Thin draw — only call if pot odds are excellent.'}`});
+  }
+
+  if(myChips>0&&potSize>0){
+    const spr=myChips/potSize;
+    if(spr<1)tips.push({type:'danger',title:'Pot-Committed (SPR < 1)',text:`Stack-to-Pot ratio is ${spr.toFixed(2)}. You are effectively all-in already. Get your chips in or fold before the flop/now.`});
+    else if(spr<3)tips.push({type:'warn',title:'Low SPR — Commit or Fold',text:`SPR of ${spr.toFixed(1)}. With shallow stacks, top pair or better is typically worth going all-in. Avoid calling and then folding later.`});
+    else if(spr<10)tips.push({type:'info',title:'Playable Stack (SPR 3-10)',text:`SPR of ${spr.toFixed(1)}. Standard stack depth. Strong hands are worth stacking off; draws need good odds.`});
+    else tips.push({type:'info',title:'Deep Stack (SPR > 10)',text:`SPR of ${spr.toFixed(1)}. Deep stacks favour strong made hands and speculative hands (suited connectors, sets). Avoid bloating the pot with one pair.`});
+  }
+
+  if(pfInfo){
+    const positionTip=pfInfo.tier==='premium'?'Raise from any position (UTG to BTN).':pfInfo.tier==='strong'?'Raise from most positions, limp or call from early position.':pfInfo.tier==='playable'?'Play in position (CO, BTN). Fold or limp from early position.':'Best played from the blinds or folded in early position.';
+    tips.push({type:pfInfo.tier==='premium'?'good':pfInfo.tier==='weak'?'danger':'warn',title:'Pre-Flop Hand Assessment',text:`${pfInfo.label} (Chen score: ${pfInfo.score}). ${pfInfo.suited?'Suited — adds flush and flush-draw value. ':''}${pfInfo.paired?'Paired — set-mining value. ':''}${positionTip}`});
+  }
+
+  // hand distribution insight
+  if(sim&&sim.handDist){
+    const topHand=sim.handDist.reduce((best,pct,i)=>pct>best.pct?{pct,i}:best,{pct:0,i:0});
+    if(topHand.pct>10)tips.push({type:'info',title:'Most Likely Outcome',text:`In simulations, you end up with ${HAND_NAMES[topHand.i]} most often (${topHand.pct.toFixed(1)}% of the time). ${topHand.i>=5?'A strong hand — look to extract maximum value.':topHand.i>=3?'A decent hand, but beware of stronger holdings.':'A relatively weak hand — be cautious with large bets.'}`});
+  }
+
+  return tips;
+}
+
+function bar(label,pct,color){return`<div class="bar-wrap"><div class="bar-label"><span>${label}</span><span>${pct.toFixed(1)}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100,pct)}%;background:${color}"></div></div></div>`;}
+
+// ═══ MAIN ═══
+function runCalc(){
+  const hole=holeCards.filter(Boolean);
+  if(hole.length<2)return;
+  const board=boardCards.filter(Boolean);
+  const numOp=Math.max(1,parseInt(document.getElementById('numPlayers').value)-1);
+  const potSize=parseFloat(document.getElementById('potSize').value)||0;
+  const callAmt=parseFloat(document.getElementById('callAmt').value)||0;
+  const myChips=parseFloat(document.getElementById('myChips').value)||0;
+  const potOdds=callAmt>0?callAmt/(potSize+callAmt)*100:0;
+
+  // street
+  const street=board.length===0?'pre':board.length===3?'flop':board.length===4?'turn':'river';
+  const tabMap={pre:'tab-pre',flop:'tab-flop',turn:'tab-turn',river:'tab-river'};
+  document.querySelectorAll('.street-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(tabMap[street]).classList.add('active');
+
+  // deterministic sim — same cards always gives same result
+  const iters=street==='river'?1000:street==='turn'?4000:6000;
+  const sim=simulate(holeCards,boardCards,numOp,iters);
+  const winPct=sim.winPct;
+
+  // current hand
+  let currentHand='',currentHr=-1;
+  if(board.length>=3){const bh=best5of7([...holeCards,...boardCards.filter(Boolean)]);currentHand=bh.name;currentHr=bh.hr;}
+  else{const pf=preflopStrength(holeCards);currentHand=pf?pf.label:'';}
+
+  // ── Decision banner ──
+  const dec=getDecision(winPct,potOdds,callAmt,myChips,potSize,calcOuts(holeCards,boardCards));
+  const dbox=document.getElementById('decisionBox');
+  dbox.style.display='';dbox.className='decision-box '+dec.cls;
+  document.getElementById('decisionAction').textContent=dec.action;
+  document.getElementById('decisionReason').textContent=dec.reason;
+  document.getElementById('decisionConf').textContent=dec.conf;
+
+  // ── Win display ──
+  const cc=winPct>=60?'good':winPct>=40?'ok':'bad';
+  let whtml=`<div class="odds-big ${cc}">${winPct.toFixed(1)}%</div>`;
+  whtml+=`<div class="odds-label">Win probability vs ${numOp} opponent${numOp>1?'s':''} · ${iters.toLocaleString()} simulations</div>`;
+  if(currentHand)whtml+=`<div class="hand-rank">${currentHand}</div>`;
+  whtml+=bar('Win',winPct,'#3fb950')+bar('Tie',sim.tiePct,'#d29922')+bar('Lose',sim.losePct,'#da3633');
+
+  // stat grid
+  const ev=callAmt>0?(winPct/100)*(potSize+callAmt)-(1-winPct/100)*callAmt:null;
+  whtml+=`<div class="stat-grid" style="margin-top:14px">`;
+  whtml+=`<div class="stat-box"><div class="stat-val ${winPct>=50?'good':'bad'}">${winPct.toFixed(1)}%</div><div class="stat-lbl">Win Rate</div></div>`;
+  whtml+=`<div class="stat-box"><div class="stat-val">${sim.tiePct.toFixed(1)}%</div><div class="stat-lbl">Tie Rate</div></div>`;
+  if(callAmt>0){
+    whtml+=`<div class="stat-box"><div class="stat-val ${potOdds.toFixed(1)<=winPct?'good':'bad'}">${potOdds.toFixed(1)}%</div><div class="stat-lbl">Pot Odds</div></div>`;
+    whtml+=`<div class="stat-box"><div class="stat-val ${ev>=0?'good':'bad'}">${ev>=0?'+':''}${ev.toFixed(0)}</div><div class="stat-lbl">Chips EV</div></div>`;
+  } else {
+    whtml+=`<div class="stat-box"><div class="stat-val">${(100-winPct-sim.tiePct).toFixed(1)}%</div><div class="stat-lbl">Lose Rate</div></div>`;
+    whtml+=`<div class="stat-box"><div class="stat-val">${numOp+1}</div><div class="stat-lbl">Players</div></div>`;
+  }
+  whtml+=`</div>`;
+
+  // strength meter
+  const sm=Math.min(100,winPct);
+  whtml+=`<div class="strength-meter"><div class="strength-label"><span>Hand Strength</span><span>${winPct>=70?'Very Strong':winPct>=55?'Strong':winPct>=40?'Medium':winPct>=25?'Weak':'Very Weak'}</span></div><div class="strength-track"><div class="strength-fill" style="width:${sm}%"></div></div></div>`;
+  document.getElementById('winDisplay').innerHTML=whtml;
+
+  // ── Outs ──
+  const outsInfo=calcOuts(holeCards,boardCards);
+  if(outsInfo){
+    let ohtml=`<div class="outs-summary">`;
+    ohtml+=`<div style="margin-bottom:6px"><strong>${outsInfo.uniqueOuts} outs</strong> · ${outsInfo.pct}% exact · Rule of ${outsInfo.cardsLeft===2?'4: ~'+outsInfo.rule4:'2: ~'+outsInfo.rule2}% · ${outsInfo.cardsLeft} card${outsInfo.cardsLeft>1?'s':''} to come</div>`;
+    ohtml+=`<div style="font-size:0.78rem;color:var(--muted)">Currently: <strong style="color:var(--text)">${outsInfo.currentHand}</strong></div></div>`;
+    ohtml+=`<div class="section-mini-title">Improvements Available</div><div class="outs-grid">`;
+    for(const[label,count] of Object.entries(outsInfo.grouped))ohtml+=`<div class="out-badge">${label} <span style="color:var(--accent2);font-weight:700">(${count})</span></div>`;
+    ohtml+=`</div>`;
+    document.getElementById('outsDisplay').innerHTML=ohtml;
+  } else {
+    document.getElementById('outsDisplay').innerHTML=`<div class="placeholder">${board.length<3?'Deal the flop to see outs':'–'}</div>`;
+  }
+
+  // ── Hand improvement table ──
+  const handNames=['High Card','One Pair','Two Pair','Three of a Kind','Straight','Flush','Full House','Four of a Kind','Str. Flush / Royal'];
+  let hthtml=`<table class="hand-table"><tr><th style="color:var(--muted);font-size:0.72rem;padding:4px 8px;border-bottom:1px solid var(--border)">Hand</th><th style="color:var(--muted);font-size:0.72rem;padding:4px 8px;border-bottom:1px solid var(--border);text-align:right">Sim %</th><th style="color:var(--muted);font-size:0.72rem;padding:4px 8px;border-bottom:1px solid var(--border)"></th></tr>`;
+  // merge SF+RF
+  const dist=[...sim.handDist];dist[8]=(dist[8]||0)+(dist[9]||0);
+  for(let i=8;i>=0;i--){
+    const pct2=dist[i]||0;
+    if(pct2<0.05)continue;
+    const isCurrent=currentHr>=0&&(i===currentHr||(i===8&&currentHr>=8));
+    hthtml+=`<tr${isCurrent?' class="current-hand"':''}><td class="h-name">${isCurrent?'▶ ':''}${handNames[i]}</td><td class="h-pct">${pct2.toFixed(1)}%</td><td><div class="eq-mini-track" style="width:70px"><div class="eq-mini-fill" style="width:${Math.min(100,pct2*3)}%;background:${i>=5?'#3fb950':i>=3?'#d29922':'#8b949e'}"></div></div></td></tr>`;
+  }
+  hthtml+=`</table>`;
+  document.getElementById('handTableDisplay').innerHTML=hthtml;
+
+  // ── Tips ──
+  const pfInfo=board.length===0?preflopStrength(holeCards):null;
+  const tips=generateTips(winPct,outsInfo,pfInfo,potSize,callAmt,myChips,sim);
+  let thtml='';
+  for(const t of tips)thtml+=`<div class="tip-card ${t.type}"><div class="tip-title">${t.title}</div><div class="tip-text">${t.text}</div></div>`;
+  document.getElementById('tipsDisplay').innerHTML=thtml||'<div class="placeholder">–</div>';
+
+  // ── Full Stats ──
+  const spr=potSize>0?(myChips/potSize).toFixed(2):'∞';
+  const impliedOdds=callAmt>0&&myChips>0?((potSize+myChips)/callAmt).toFixed(1):'–';
+  let shtml=`<div class="info-row"><span>Street</span><span class="info-val">${{pre:'Pre-Flop',flop:'Flop',turn:'Turn',river:'River'}[street]}</span></div>`;
+  shtml+=`<div class="info-row"><span>Win Probability</span><span class="info-val">${winPct.toFixed(2)}%</span></div>`;
+  shtml+=`<div class="info-row"><span>Tie Probability</span><span class="info-val">${sim.tiePct.toFixed(2)}%</span></div>`;
+  shtml+=`<div class="info-row"><span>Lose Probability</span><span class="info-val">${sim.losePct.toFixed(2)}%</span></div>`;
+  if(callAmt>0){
+    shtml+=`<div class="info-row"><span>Pot Odds</span><span class="info-val">${potOdds.toFixed(2)}%</span></div>`;
+    shtml+=`<div class="info-row"><span>Equity vs Pot Odds</span><span class="info-val"><span class="badge ${winPct>=potOdds?'badge-green':'badge-red'}">${winPct>=potOdds?'Profitable':'Losing'}</span></span></div>`;
+    shtml+=`<div class="info-row"><span>Expected Value</span><span class="info-val" style="color:${ev>=0?'#3fb950':'#da3633'}">${ev>=0?'+':''}${ev.toFixed(1)} chips</span></div>`;
+    shtml+=`<div class="info-row"><span>Implied Odds (max)</span><span class="info-val">${impliedOdds}:1</span></div>`;
+  }
+  shtml+=`<div class="info-row"><span>Stack-to-Pot Ratio</span><span class="info-val">${spr}</span></div>`;
+  shtml+=`<div class="info-row"><span>Opponents</span><span class="info-val">${numOp}</span></div>`;
+  shtml+=`<div class="info-row"><span>Simulations Run</span><span class="info-val">${iters.toLocaleString()}</span></div>`;
+  if(outsInfo){shtml+=`<div class="info-row"><span>Outs</span><span class="info-val">${outsInfo.uniqueOuts}</span></div>`;shtml+=`<div class="info-row"><span>Improve Chance</span><span class="info-val">${outsInfo.pct}%</span></div>`;}
+  document.getElementById('statsDisplay').innerHTML=shtml;
+
+  // mobile: jump to odds tab
+  if(window.innerWidth<768)showPage('odds');
+}
+
+buildPicker();
+activateSlot('h',0);
+</script>
+</body>
+</html>
